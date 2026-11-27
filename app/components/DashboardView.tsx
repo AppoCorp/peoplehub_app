@@ -566,17 +566,6 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
       <>
       {/* Clock card: status and date, the time, where you are, then the slider (or Clock out) */}
       <section className="relative rounded-[28px] bg-white dark:bg-slate-900 border border-white dark:border-slate-800 shadow-[0_22px_50px_-22px_rgba(20,40,160,0.35)] p-5 overflow-hidden">
-        <div
-          className="absolute inset-0 pointer-events-none opacity-70"
-          style={{
-            backgroundImage: 'radial-gradient(rgba(11,43,255,0.18) 1px, transparent 1.3px)',
-            backgroundSize: '14px 14px',
-            maskImage: 'linear-gradient(180deg, #000 0%, transparent 72%)',
-            WebkitMaskImage: 'linear-gradient(180deg, #000 0%, transparent 72%)',
-          }}
-          aria-hidden="true"
-        />
-
         <div className="relative flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 h-9 px-3 min-[380px]:px-3.5 rounded-full bg-[#eaeeff] dark:bg-slate-800 text-brand text-[13px] min-[380px]:text-[14px] font-semibold tracking-[-0.01em] whitespace-nowrap shrink-0">
             {isClockedIn ? (
