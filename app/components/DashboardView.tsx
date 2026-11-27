@@ -585,8 +585,7 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
 
         <div className="relative mt-7 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[15px] font-medium text-slate-500 dark:text-slate-400">Local time</div>
-            <div className="mt-1 flex items-baseline whitespace-nowrap text-slate-950 dark:text-white">
+            <div className="flex items-baseline whitespace-nowrap text-slate-950 dark:text-white">
               <span className="text-[64px] leading-[0.95] font-semibold tracking-[-0.05em] tabular-nums">{clock?.hm ?? '--:--'}</span>
               <span className="ml-1 text-[26px] font-medium tracking-[-0.02em] tabular-nums text-brand">:{clock?.ss ?? '--'}</span>
               <span className="ml-1.5 text-[13px] font-semibold tracking-wide text-slate-400">{clock?.ampm ?? ''}</span>
