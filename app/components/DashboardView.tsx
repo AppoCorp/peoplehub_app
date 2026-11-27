@@ -5,7 +5,6 @@ import {
   Building2,
   MapPin,
   LogOut,
-  Rocket,
   Loader2,
   CheckCircle,
   HelpCircle,
@@ -19,6 +18,8 @@ import {
   UserPlus
 } from 'lucide-react';
 import SlideToClockIn from './SlideToClockIn';
+import MyTeamView from './MyTeamView';
+import { useApprovals } from '../hooks/useApprovals';
 import { UserSession } from '../services/api';
 import ApiService, { AttendanceRecord } from '../services/api';
 
@@ -33,7 +34,10 @@ const QUICK_CIRCLE = 'w-[68px] h-[68px] rounded-full bg-gradient-to-b from-[#2d4
 const QUICK_LABEL = 'text-[15px] font-medium tracking-[-0.01em] text-slate-900 dark:text-slate-100';
 
 export default function DashboardView({ session, onNavigateToTab, onRefreshCompanySettings }: DashboardViewProps) {
-  const [space, setSpace] = useState<'my' | 'org'>('my');
+  const [space, setSpace] = useState<'my' | 'team'>('my');
+  const approvals = useApprovals(session);
+  // My Team only exists for people who approve things; the server decides who that is
+  const activeSpace = approvals.canApprove ? space : 'my';
   const [clock, setClock] = useState<{ hm: string; ss: string; ampm: string; date: string } | null>(null);
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [remainingClockIn, setRemainingClockIn] = useState<number>(1);
@@ -533,36 +537,34 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
         </div>
       )}
 
-      {/* My Space / My Team */}
-      <div className="flex p-1.5 rounded-full bg-[#e6eafb]/80 dark:bg-slate-900" role="tablist">
-        {([['my', 'My Space'], ['org', 'My Team']] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={space === id}
-            onClick={() => setSpace(id)}
-            className={`flex-1 h-12 rounded-full text-[16px] font-semibold tracking-[-0.01em] transition-all duration-300 cursor-pointer active:scale-[0.98] ${
-              space === id
-                ? 'bg-white dark:bg-slate-800 text-brand shadow-[0_4px_14px_rgba(20,40,160,0.12)]'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {space === 'org' && (
-        <div className="flex-1 flex flex-col items-center justify-center gap-5 py-16">
-          <div className="w-28 h-28 rounded-[2rem] bg-brand-soft dark:bg-slate-900 flex items-center justify-center border border-brand/10">
-            <Rocket className="w-12 h-12 text-brand" strokeWidth={1.6} />
-          </div>
-          <h3 className="text-2xl font-semibold text-slate-700 dark:text-slate-200 tracking-tight">Coming Soon</h3>
+      {/* My Space / My Team: only people who approve things get the switch */}
+      {approvals.canApprove && (
+        <div className="flex p-1.5 rounded-full bg-[#e6eafb]/80 dark:bg-slate-900" role="tablist">
+          {([['my', 'My Space'], ['team', 'My Team']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeSpace === id}
+              onClick={() => setSpace(id)}
+              className={`flex-1 h-12 rounded-full text-[16px] font-semibold tracking-[-0.01em] transition-all duration-300 cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 ${
+                activeSpace === id
+                  ? 'bg-white dark:bg-slate-800 text-brand shadow-[0_4px_14px_rgba(20,40,160,0.12)]'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {label}
+              {id === 'team' && approvals.total > 0 && (
+                <span className="min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-semibold flex items-center justify-center">{approvals.total}</span>
+              )}
+            </button>
+          ))}
         </div>
       )}
 
-      {space === 'my' && (
+      {activeSpace === 'team' && <MyTeamView session={session} summary={approvals.summary} onChanged={approvals.refresh} />}
+
+      {activeSpace === 'my' && (
       <>
       {/* Clock card: status and date, the time, where you are, then the slider (or Clock out) */}
       <section className="relative rounded-[28px] bg-white dark:bg-slate-900 border border-white dark:border-slate-800 shadow-[0_22px_50px_-22px_rgba(20,40,160,0.35)] p-5 overflow-hidden">

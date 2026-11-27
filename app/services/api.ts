@@ -25,6 +25,38 @@ export interface UserSession {
   mobilePoliciesEnabled?: boolean;
 }
 
+export interface ApprovalPerson {
+  id: number | null;
+  name: string;
+  image: string | null;
+  department: string | null;
+}
+
+export interface ApprovalItem {
+  type: string;
+  group: string;
+  type_label: string;
+  id: number;
+  requester: ApprovalPerson;
+  level: number;
+  total_levels: number;
+  submitted_at: string | null;
+  can_act: boolean;
+  title: string;
+  subtitle: string;
+  details: { label: string; value: string }[];
+  reason: string | null;
+  amount: string | null;
+  color?: string | null;
+  trail?: { label: string; state: 'done' | 'current' | 'upcoming' }[];
+}
+
+export interface ApprovalSummary {
+  can_approve: boolean;
+  total: number;
+  groups: { key: string; label: string; count: number; types: { key: string; label: string; count: number }[] }[];
+}
+
 export interface PolicyRecord {
   id: number;
   title: string;
@@ -502,6 +534,53 @@ class ApiService {
     });
 
     return this.handleResponse(response);
+  }
+
+  // My Team: requests waiting for this person to approve (the server decides who may act)
+  public static async getApprovalSummary(baseUrl: string, token: string): Promise<ApprovalSummary> {
+    const headers = this.getHeaders(baseUrl, token);
+    headers['x-target-path'] = '/api/v1/approvals/summary';
+
+    const response = await fetch('/api/proxy', { method: 'GET', headers });
+    return this.handleResponse(response);
+  }
+
+  public static async getApprovalItems(baseUrl: string, token: string, type: string): Promise<ApprovalItem[]> {
+    const headers = this.getHeaders(baseUrl, token);
+    headers['x-target-path'] = `/api/v1/approvals/${encodeURIComponent(type)}`;
+
+    const response = await fetch('/api/proxy', { method: 'GET', headers });
+    const data = await this.handleResponse(response);
+    return Array.isArray(data?.items) ? data.items : [];
+  }
+
+  public static async getApprovalDetail(baseUrl: string, token: string, type: string, id: number): Promise<ApprovalItem> {
+    const headers = this.getHeaders(baseUrl, token);
+    headers['x-target-path'] = `/api/v1/approvals/${encodeURIComponent(type)}/${id}`;
+
+    const response = await fetch('/api/proxy', { method: 'GET', headers });
+    return this.handleResponse(response);
+  }
+
+  public static async decideApproval(
+    baseUrl: string,
+    token: string,
+    type: string,
+    id: number,
+    decision: 'approve' | 'reject',
+    reason?: string
+  ): Promise<string> {
+    const headers = this.getHeaders(baseUrl, token);
+    headers['x-target-path'] = `/api/v1/approvals/${encodeURIComponent(type)}/${id}/${decision}`;
+
+    const response = await fetch('/api/proxy', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ reason: reason || null }),
+    });
+
+    const body = await this.handleResponse(response, true);
+    return body?.message || (decision === 'approve' ? 'Approved' : 'Rejected');
   }
 
   public static async checkIn(
