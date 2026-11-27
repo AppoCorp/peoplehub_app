@@ -1,11 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Building2, 
-  MapPin, 
-  Briefcase, 
-  LogIn,
+import {
+  Building2,
+  MapPin,
   LogOut,
   Rocket,
   Loader2,
@@ -14,10 +12,13 @@ import {
   AlertCircle,
   X,
   Info,
-  Home
+  Home,
+  CalendarCheck,
+  Receipt,
+  ListChecks,
+  UserPlus
 } from 'lucide-react';
-import { CalendarCheckIcon, ReceiptIcon, ListChecksIcon } from '@phosphor-icons/react';
-import TodayLocationCard from './TodayLocationCard';
+import SlideToClockIn from './SlideToClockIn';
 import { UserSession } from '../services/api';
 import ApiService, { AttendanceRecord } from '../services/api';
 
@@ -27,14 +28,13 @@ interface DashboardViewProps {
   onRefreshCompanySettings?: () => void;
 }
 
-// Quick action tiles: plain white, a soft glow instead of a hard shadow, icon top left, bold label below
-const QUICK_TILE = 'flex flex-col items-start justify-between gap-6 min-h-[104px] p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100/80 dark:border-slate-800/60 shadow-[0_4px_24px_rgba(30,41,120,0.08)] active:scale-[0.97] transition-all duration-150 cursor-pointer text-left';
-const QUICK_LABEL = 'text-[14px] font-bold text-slate-900 dark:text-slate-100 leading-tight';
+// Quick actions: a round blue button with a white icon, the name under it
+const QUICK_CIRCLE = 'w-[68px] h-[68px] rounded-full bg-gradient-to-b from-[#2d4dff] to-[#0b2bff] text-white flex items-center justify-center shadow-[0_14px_26px_-10px_rgba(11,43,255,0.65)]';
+const QUICK_LABEL = 'text-[15px] font-medium tracking-[-0.01em] text-slate-900 dark:text-slate-100';
 
 export default function DashboardView({ session, onNavigateToTab, onRefreshCompanySettings }: DashboardViewProps) {
   const [space, setSpace] = useState<'my' | 'org'>('my');
-  const [timeStr, setTimeStr] = useState('');
-  const [dateStr, setDateStr] = useState('');
+  const [clock, setClock] = useState<{ hm: string; ss: string; ampm: string; date: string } | null>(null);
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [remainingClockIn, setRemainingClockIn] = useState<number>(1);
   const [clockStats, setClockStats] = useState<{ count: number; max: number } | null>(null);
@@ -51,23 +51,23 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
 
-  // Time ticker
+  // Time ticker: 10:52 big, :30 small, plus the date line (FRI · 27 NOV 2026)
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
-      
-      // Formatting time (e.g. 10:14 AM)
-      let hours = now.getHours();
-      const minutes = now.getMinutes();
-      const ampm = hours >= 12 ? 'PM' : 'AM';
-      hours = hours % 12;
-      hours = hours ? hours : 12; // the hour '0' should be '12'
-      const minStr = minutes < 10 ? '0' + minutes : minutes;
-      setTimeStr(`${hours}:${minStr} ${ampm}`);
+      const hours24 = now.getHours();
+      const hours = hours24 % 12 || 12;
+      const two = (n: number) => (n < 10 ? '0' + n : String(n));
 
-      // Formatting date (e.g. Wednesday, 24 June)
-      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
-      setDateStr(now.toLocaleDateString('en-US', options));
+      const weekday = now.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase();
+      const month = now.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+
+      setClock({
+        hm: `${hours}:${two(now.getMinutes())}`,
+        ss: two(now.getSeconds()),
+        ampm: hours24 >= 12 ? 'PM' : 'AM',
+        date: `${weekday} · ${now.getDate()} ${month} ${now.getFullYear()}`,
+      });
     };
 
     updateTime();
@@ -323,8 +323,19 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
     }
   };
 
+  const clockedOutToday = activeAttendanceRecord !== null && !isClockedIn;
+
+  // The line under the time changes with what has happened today
+  const locationLine = isClockedIn
+    ? `You clocked in at ${formatTime(activeAttendanceRecord?.clock_in_time ?? null)}${activeAttendanceRecord?.working_from ? ` from ${activeAttendanceRecord.working_from}` : ''}`
+    : remainingClockIn <= 0
+      ? 'You have used all of today’s clock-ins'
+      : clockedOutToday && activeAttendanceRecord?.clock_out_time
+        ? `You clocked out at ${formatTime(activeAttendanceRecord.clock_out_time)}`
+        : 'Your location is captured when you clock in';
+
   return (
-    <div className="w-full max-w-3xl mx-auto flex flex-col gap-6 pb-24 md:pb-6 relative">
+    <div className="w-full max-w-3xl mx-auto flex flex-col gap-5 pb-24 md:pb-6 relative">
       
       {/* Dynamic Notifications Banner */}
       {notification && (
@@ -522,22 +533,19 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
         </div>
       )}
 
-      {/* Greeting */}
-      <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">
-        Hello, {session.userName.split(' ')[0]}!
-      </h2>
-
-      {/* My Space (this page) and Org (coming soon) */}
-      <div className="flex items-center gap-2.5 -mt-2">
-        {([['my', 'My Space'], ['org', 'Organization']] as const).map(([id, label]) => (
+      {/* My Space / My Team */}
+      <div className="flex p-1.5 rounded-full bg-[#e6eafb]/80 dark:bg-slate-900" role="tablist">
+        {([['my', 'My Space'], ['org', 'My Team']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
+            role="tab"
+            aria-selected={space === id}
             onClick={() => setSpace(id)}
-            className={`px-6 py-2 rounded-full text-sm font-bold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
+            className={`flex-1 h-12 rounded-full text-[16px] font-semibold tracking-[-0.01em] transition-all duration-300 cursor-pointer active:scale-[0.98] ${
               space === id
-                ? 'bg-primary border-primary text-white shadow-md shadow-primary/25'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-800 text-brand shadow-[0_4px_14px_rgba(20,40,160,0.12)]'
+                : 'text-slate-500 dark:text-slate-400'
             }`}
           >
             {label}
@@ -547,85 +555,132 @@ export default function DashboardView({ session, onNavigateToTab, onRefreshCompa
 
       {space === 'org' && (
         <div className="flex-1 flex flex-col items-center justify-center gap-5 py-16">
-          <div className="w-28 h-28 rounded-[2rem] bg-primary-light dark:bg-slate-900 flex items-center justify-center border border-primary/10">
-            <Rocket className="w-12 h-12 text-primary" strokeWidth={1.6} />
+          <div className="w-28 h-28 rounded-[2rem] bg-brand-soft dark:bg-slate-900 flex items-center justify-center border border-brand/10">
+            <Rocket className="w-12 h-12 text-brand" strokeWidth={1.6} />
           </div>
-          <h3 className="text-2xl font-extrabold text-slate-700 dark:text-slate-200 tracking-tight">Coming Soon</h3>
+          <h3 className="text-2xl font-semibold text-slate-700 dark:text-slate-200 tracking-tight">Coming Soon</h3>
         </div>
       )}
 
       {space === 'my' && (
       <>
-      {/* One card: today's date and where you clocked in, then the clock button */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-3.5 shadow-sm border border-slate-100 dark:border-slate-800/60 flex flex-col gap-3.5 transition-all duration-300">
-        <TodayLocationCard
-          session={session}
-          record={activeAttendanceRecord}
-          clockInLabel={formatTime(activeAttendanceRecord?.clock_in_time ?? null)}
-          clockOutLabel={activeAttendanceRecord?.clock_out_time ? formatTime(activeAttendanceRecord.clock_out_time) : null}
+      {/* Clock card: status and date, the time, where you are, then the slider (or Clock out) */}
+      <section className="relative rounded-[28px] bg-white dark:bg-slate-900 border border-white dark:border-slate-800 shadow-[0_22px_50px_-22px_rgba(20,40,160,0.35)] p-5 overflow-hidden">
+        <div
+          className="absolute inset-0 pointer-events-none opacity-70"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(11,43,255,0.18) 1px, transparent 1.3px)',
+            backgroundSize: '14px 14px',
+            maskImage: 'linear-gradient(180deg, #000 0%, transparent 72%)',
+            WebkitMaskImage: 'linear-gradient(180deg, #000 0%, transparent 72%)',
+          }}
+          aria-hidden="true"
         />
 
-        {/* Main Check-In/Out Button */}
-        <button
-          onClick={isClockedIn ? handleClockOut : handleClockInClick}
-          disabled={isSubmitting || (!isClockedIn && remainingClockIn <= 0)}
-          className={`w-full py-4 text-white font-bold rounded-full tracking-wider active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2.5 ${
-            (!isClockedIn && remainingClockIn <= 0)
-              ? 'bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-600 cursor-not-allowed'
-              : isClockedIn
-                ? 'bg-gradient-to-r from-rose-500 to-red-600 shadow-lg shadow-red-200 dark:shadow-none'
-                : 'bg-gradient-to-r from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-200 dark:shadow-none'
-          }`}
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin" />
-              {isLocationLoading ? 'VERIFYING LOCATION...' : (isClockedIn ? 'CLOCKING OUT...' : 'CLOCKING IN...')}
-            </>
-          ) : isClockedIn ? (
-            <>
-              <LogOut className="w-5 h-5" />
-              CLOCK OUT
-            </>
-          ) : remainingClockIn <= 0 ? (
-            'MAX CLOCK IN REACHED'
+        <div className="relative flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 h-9 px-3 min-[380px]:px-3.5 rounded-full bg-[#eaeeff] dark:bg-slate-800 text-brand text-[13px] min-[380px]:text-[14px] font-semibold tracking-[-0.01em] whitespace-nowrap shrink-0">
+            {isClockedIn ? (
+              <span className="relative flex w-2.5 h-2.5">
+                <span className="absolute inset-0 rounded-full bg-emerald-500/60 animate-ping" />
+                <span className="relative w-2.5 h-2.5 rounded-full bg-emerald-500" />
+              </span>
+            ) : (
+              <span className="w-2.5 h-2.5 rounded-full border-[2.5px] border-brand/70" />
+            )}
+            {isClockedIn ? 'Clocked in' : clockedOutToday ? 'Clocked out' : 'Not clocked in'}
+          </span>
+          <span className="text-[11px] min-[380px]:text-[12px] font-medium tracking-[0.1em] min-[380px]:tracking-[0.16em] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+            {clock?.date ?? ''}
+          </span>
+        </div>
+
+        <div className="relative mt-7 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[15px] font-medium text-slate-500 dark:text-slate-400">Local time</div>
+            <div className="mt-1 flex items-baseline whitespace-nowrap text-slate-950 dark:text-white">
+              <span className="text-[64px] leading-[0.95] font-semibold tracking-[-0.05em] tabular-nums">{clock?.hm ?? '--:--'}</span>
+              <span className="ml-1 text-[26px] font-medium tracking-[-0.02em] tabular-nums text-brand">:{clock?.ss ?? '--'}</span>
+              <span className="ml-1.5 text-[13px] font-semibold tracking-wide text-slate-400">{clock?.ampm ?? ''}</span>
+            </div>
+          </div>
+
+          {/* For show only: it does nothing when tapped */}
+          <div className="relative w-[84px] h-[84px] shrink-0 mb-1 flex items-center justify-center pointer-events-none select-none" aria-hidden="true">
+            <div className="pin-ring absolute inset-0 rounded-full border border-dashed border-brand/30" />
+            <div className="w-14 h-14 rounded-full bg-[#eaeeff] dark:bg-slate-800 flex items-center justify-center">
+              <MapPin className="w-6 h-6 text-brand" strokeWidth={2} />
+            </div>
+          </div>
+        </div>
+
+        <p className="relative mt-4 text-[14px] min-[380px]:text-[15px] leading-snug text-pretty text-slate-500 dark:text-slate-400">{locationLine}</p>
+
+        <div className="relative mt-5">
+          {isClockedIn ? (
+            <button
+              type="button"
+              onClick={handleClockOut}
+              disabled={isSubmitting}
+              className="w-full h-16 rounded-full border-2 border-brand bg-white dark:bg-slate-900 text-brand text-[17px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2.5 active:scale-[0.985] transition-transform cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  {isLocationLoading ? 'Verifying location…' : 'Clocking out…'}
+                </>
+              ) : (
+                <>
+                  <LogOut className="w-5 h-5" strokeWidth={2.2} />
+                  Clock out
+                </>
+              )}
+            </button>
           ) : (
-            <>
-              <LogIn className="w-5 h-5" />
-              CLOCK IN
-            </>
+            <SlideToClockIn
+              label="Slide to clock in"
+              busy={isSubmitting}
+              busyLabel={isLocationLoading ? 'Verifying location…' : 'Clocking in…'}
+              disabled={remainingClockIn <= 0}
+              disabledLabel="Clock-in limit reached"
+              onComplete={handleClockInClick}
+            />
           )}
-        </button>
-      </div>
+        </div>
+      </section>
 
-      {/* Quick Actions */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-base font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-          Quick Actions
-        </h3>
+      {/* Quick actions: Leaves and Expenses open; Tasks and Leads are for show only */}
+      <section className="flex flex-col gap-4 mt-1">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[19px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">Quick actions</h3>
+          <span className="text-[15px] font-semibold text-brand select-none">See all</span>
+        </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="flex items-start justify-between px-1">
           {session.mobilePeopleEnabled !== false && (
-            <button type="button" onClick={() => onNavigateToTab('leaves')} className={QUICK_TILE}>
-              <CalendarCheckIcon size={34} weight="duotone" color="#3730a3" />
+            <button type="button" onClick={() => onNavigateToTab('leaves')} className="flex flex-col items-center gap-2.5 cursor-pointer active:scale-95 transition-transform">
+              <span className={QUICK_CIRCLE}><CalendarCheck className="w-7 h-7" strokeWidth={1.8} /></span>
               <span className={QUICK_LABEL}>Leaves</span>
             </button>
           )}
 
           {session.mobileExpenseEnabled !== false && (
-            <button type="button" onClick={() => onNavigateToTab('expenses')} className={QUICK_TILE}>
-              <ReceiptIcon size={34} weight="duotone" color="#ef4a3d" />
+            <button type="button" onClick={() => onNavigateToTab('expenses')} className="flex flex-col items-center gap-2.5 cursor-pointer active:scale-95 transition-transform">
+              <span className={QUICK_CIRCLE}><Receipt className="w-7 h-7" strokeWidth={1.8} /></span>
               <span className={QUICK_LABEL}>Expenses</span>
             </button>
           )}
 
-          {/* Tasks: look only for now, it does not open anything yet */}
-          <button type="button" className={QUICK_TILE}>
-            <ListChecksIcon size={34} weight="duotone" color="#2f7df6" />
+          <div className="flex flex-col items-center gap-2.5 select-none">
+            <span className={QUICK_CIRCLE}><ListChecks className="w-7 h-7" strokeWidth={1.8} /></span>
             <span className={QUICK_LABEL}>Tasks</span>
-          </button>
+          </div>
+
+          <div className="flex flex-col items-center gap-2.5 select-none">
+            <span className={QUICK_CIRCLE}><UserPlus className="w-7 h-7" strokeWidth={1.8} /></span>
+            <span className={QUICK_LABEL}>Leads</span>
+          </div>
         </div>
-      </div>
+      </section>
       </>
       )}
     </div>

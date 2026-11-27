@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Home, CalendarRange, Palmtree, FileText } from 'lucide-react';
+import { Home, CalendarClock, Palmtree, ShieldCheck, Wallet } from 'lucide-react';
 
 interface BottomNavProps {
   activeTab: string;
@@ -67,15 +67,17 @@ export default function BottomNav({ activeTab, setActiveTab, mobilePeopleEnabled
     };
   }, []);
 
-  const tabs = [
+  // Payslips is shown but does nothing yet (inert: true)
+  const tabs: { id: string; name: string; icon: typeof Home; inert?: boolean }[] = [
     { id: 'dashboard', name: 'Home', icon: Home },
     ...(mobilePeopleEnabled !== false
       ? [
-          { id: 'attendance', name: 'Attendance', icon: CalendarRange },
+          { id: 'attendance', name: 'Attendance', icon: CalendarClock },
           { id: 'holidays', name: 'Holidays', icon: Palmtree },
         ]
       : []),
-    ...(mobilePoliciesEnabled !== false ? [{ id: 'policies', name: 'Policies', icon: FileText }] : []),
+    ...(mobilePoliciesEnabled !== false ? [{ id: 'policies', name: 'Policies', icon: ShieldCheck }] : []),
+    { id: 'payslips', name: 'Payslips', icon: Wallet, inert: true },
   ];
 
   // If activeTab is 'leaves' or 'expenses', highlight the Home tab on BottomNav
@@ -89,30 +91,32 @@ export default function BottomNav({ activeTab, setActiveTab, mobilePeopleEnabled
   const activeTabId = getActiveTabId();
 
   return (
-    <div 
-      className={`md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-100 dark:border-slate-800/80 px-4 pt-3.5 pb-[calc(28px+env(safe-area-inset-bottom,0px))] flex justify-around items-center z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.03)] transition-all duration-200 ${
-        isKeyboardVisible 
-          ? 'translate-y-full opacity-0 pointer-events-none' 
+    <div
+      className={`md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 rounded-t-[28px] px-3 pt-3 pb-[calc(16px+env(safe-area-inset-bottom,0px))] flex justify-between items-center z-50 shadow-[0_-12px_40px_-12px_rgba(20,40,160,0.22)] transition-all duration-200 ${
+        isKeyboardVisible
+          ? 'translate-y-full opacity-0 pointer-events-none'
           : 'translate-y-0 opacity-100'
       }`}
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
-        const isActive = activeTabId === tab.id;
-        return (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className="flex flex-col items-center gap-1.5 py-1 px-3 rounded-xl transition-all duration-150 active:scale-95 cursor-pointer relative"
-          >
-            <Icon className={`w-5.5 h-5.5 transition-transform duration-200 ${
-              isActive ? 'text-primary scale-110' : 'text-slate-400 dark:text-slate-500'
-            }`} />
-            <span className={`text-[10px] font-semibold tracking-wide ${
-              isActive ? 'text-primary' : 'text-slate-400 dark:text-slate-500'
-            }`}>
-              {tab.name}
-            </span>
+        const isActive = !tab.inert && activeTabId === tab.id;
+        const look = `flex flex-col items-center gap-1 min-w-[62px] px-2.5 py-2 rounded-2xl transition-colors duration-200 ${
+          isActive ? 'bg-brand-soft dark:bg-slate-800 text-brand' : 'text-slate-500 dark:text-slate-400'
+        }`;
+        const content = (
+          <>
+            <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.1 : 1.8} />
+            <span className={`text-[11px] tracking-[-0.005em] ${isActive ? 'font-semibold' : 'font-medium'}`}>{tab.name}</span>
+          </>
+        );
+
+        // Inert tabs are plain boxes: no button, no hover, no press effect
+        return tab.inert ? (
+          <div key={tab.id} className={`${look} select-none`}>{content}</div>
+        ) : (
+          <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`${look} active:scale-95 cursor-pointer`}>
+            {content}
           </button>
         );
       })}

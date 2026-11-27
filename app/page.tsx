@@ -159,7 +159,13 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen h-[100dvh] w-screen overflow-hidden flex flex-col md:flex-row bg-slate-50 dark:bg-slate-900 transition-colors duration-300 font-sans">
+    <div
+      className={`h-screen h-[100dvh] w-screen overflow-hidden flex flex-col md:flex-row bg-slate-50 dark:bg-slate-900 transition-colors duration-300 font-sans ${
+        activeTab === 'dashboard'
+          ? 'bg-[radial-gradient(120%_55%_at_100%_0%,#dfe5ff_0%,rgba(223,229,255,0)_62%),linear-gradient(180deg,#f7f8ff_0%,#eff2ff_100%)] dark:bg-none'
+          : ''
+      }`}
+    >
       
       <Sidebar 
         activeTab={activeTab} 
