@@ -856,8 +856,8 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Duration Type
             </label>
-            <div className={`grid ${fieldVisible('half_day') ? 'grid-cols-4' : 'grid-cols-2'} gap-1 bg-slate-50 dark:bg-slate-950 p-1 rounded-xl border border-slate-100 dark:border-slate-800`}>
-              {(['Full Day', 'Multiple', 'First Half', 'Second Half'] as const).filter((opt) => fieldVisible('half_day') || (opt !== 'First Half' && opt !== 'Second Half') || durationType === opt).map((opt) => {
+            <div className="grid grid-cols-4 gap-1 bg-slate-50 dark:bg-slate-950 p-1 rounded-xl border border-slate-100 dark:border-slate-800">
+              {(['Full Day', 'Multiple', 'First Half', 'Second Half'] as const).map((opt) => {
                 const isSelected = durationType === opt;
                 return (
                   <button
