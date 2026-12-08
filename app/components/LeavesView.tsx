@@ -118,22 +118,27 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
     if (!silent) setIsLoading(true);
     setErrorMsg(null);
     try {
+      const companyPromise = ApiService.getCompany(session.baseUrl, session.token).catch(() => null);
+
+      // Leave Fields settings (Attachment and so on): applied the moment the company details arrive,
+      // without waiting for the other requests, and saved so the form has them next time it opens
+      companyPromise.then((company) => {
+        if (company?.leave_form_fields) {
+          setLeaveForm(company.leave_form_fields);
+          localStorage.setItem(`ph_cache_leave_form_${session.userId}`, JSON.stringify(company.leave_form_fields));
+        }
+      });
+
       const [fetchedLeaves, fetchedTypes, fetchedCompOffs, companyData] = await Promise.all([
         ApiService.getLeaves(session.baseUrl, session.token, session.userId),
         ApiService.getLeaveTypes(session.baseUrl, session.token),
         ApiService.getCompOffRequests(session.baseUrl, session.token, session.userId).catch(() => []),
-        ApiService.getCompany(session.baseUrl, session.token).catch(() => null),
+        companyPromise,
       ]);
       
       setLeaves(fetchedLeaves);
       setLeaveTypes(fetchedTypes);
       setCompOffRequests(fetchedCompOffs || []);
-
-      if (companyData?.leave_form_fields) {
-        setLeaveForm(companyData.leave_form_fields);
-        // Saved for next time, so the form shows the right fields (Attachment and so on) the moment it opens
-        localStorage.setItem(`ph_cache_leave_form_${session.userId}`, JSON.stringify(companyData.leave_form_fields));
-      }
 
       if (companyData) {
         setRestrictPastLeave(companyData.restrict_past_leave === true || companyData.restrict_past_leave === 1 || companyData.restrict_past_leave === '1');
