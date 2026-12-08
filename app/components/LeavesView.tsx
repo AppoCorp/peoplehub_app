@@ -131,6 +131,8 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
 
       if (companyData?.leave_form_fields) {
         setLeaveForm(companyData.leave_form_fields);
+        // Saved for next time, so the form shows the right fields (Attachment and so on) the moment it opens
+        localStorage.setItem(`ph_cache_leave_form_${session.userId}`, JSON.stringify(companyData.leave_form_fields));
       }
 
       if (companyData) {
@@ -203,6 +205,14 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
     const cachedLeaves = localStorage.getItem('ph_cache_leaves');
     const cachedTypes = localStorage.getItem('ph_cache_leave_types');
     const cachedCompOffs = localStorage.getItem('ph_cache_comp_offs');
+    const cachedLeaveForm = localStorage.getItem(`ph_cache_leave_form_${session.userId}`);
+    if (cachedLeaveForm) {
+      try {
+        setLeaveForm(JSON.parse(cachedLeaveForm));
+      } catch (e) {
+        console.error('Failed to parse cached leave form settings', e);
+      }
+    }
     if (cachedLeaves && cachedTypes) {
       try {
         const leavesData = JSON.parse(cachedLeaves);
