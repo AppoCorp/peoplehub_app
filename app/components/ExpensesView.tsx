@@ -185,6 +185,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   const [price, setPrice] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string>('');
   const [expenseRoutingText, setExpenseRoutingText] = useState('');
 
   // Show the last known "who it goes to" notes straight away; fresh ones are fetched when a form opens
@@ -233,6 +234,9 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   // An optional built-in field shows unless the admin hid it (before the settings arrive, everything shows as before)
   const shown = (m: string, key: string) => !formConfigs[m] || formConfigs[m]!.some((f) => f.key === key);
   const mandatoryField = (m: string, key: string) => !!formConfigs[m]?.find((f) => f.key === key)?.mandatory;
+  // Expense Subcategory: only when switched on in the website's Expense Fields, and only for a category that has subcategories
+  const subcategoryOptions = categories.find((c) => c.id.toString() === selectedCategoryId)?.subcategory_list || [];
+  const showSubcategory = !!formConfigs.expense?.some((f) => f.key === 'subcategory_id') && subcategoryOptions.length > 0;
   const fieldMark = (m: string, key: string) =>
     mandatoryField(m, key)
       ? <span className="text-red-500">*</span>
@@ -510,6 +514,11 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
       return;
     }
 
+    if (showSubcategory && mandatoryField('expense', 'subcategory_id') && !selectedSubcategoryId) {
+      setErrorMsg('Please select a subcategory');
+      return;
+    }
+
     if ((isProjectMandatory || mandatoryField('expense', 'project_id')) && shown('expense', 'project_id') && !selectedProjectId) {
       setErrorMsg('Please select a project');
       return;
@@ -557,13 +566,15 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
         receiptFile,
         customFieldsValues,
         selectedProjectId || null,
-        expenseDescription.trim()
+        expenseDescription.trim(),
+        showSubcategory ? selectedSubcategoryId || null : null
       );
 
       // Reset form
       setItemName('');
       setPrice('');
       setSelectedProjectId('');
+      setSelectedSubcategoryId('');
       setPurchasedFrom('');
       setReceiptFile(null);
       setCustomFieldsValues({});
@@ -3555,7 +3566,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             </label>
             <select
               value={selectedCategoryId}
-              onChange={(e) => setSelectedCategoryId(e.target.value)}
+              onChange={(e) => { setSelectedCategoryId(e.target.value); setSelectedSubcategoryId(''); }}
               className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:text-slate-200"
             >
               <option value="">Select category</option>
@@ -3566,6 +3577,27 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
               ))}
             </select>
           </div>
+
+          {/* Subcategory Select: the chosen category's subcategories */}
+          {showSubcategory && (
+          <div className="flex flex-col gap-2">
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              Subcategory {fieldMark('expense', 'subcategory_id')}
+            </label>
+            <select
+              value={selectedSubcategoryId}
+              onChange={(e) => setSelectedSubcategoryId(e.target.value)}
+              className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:text-slate-200"
+            >
+              <option value="">Select subcategory</option>
+              {subcategoryOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          )}
 
           {/* Purchase Date picker */}
           <div className="flex flex-col gap-2">
