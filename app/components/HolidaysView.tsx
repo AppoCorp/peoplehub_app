@@ -211,23 +211,16 @@ export default function HolidaysView({ session }: HolidaysViewProps) {
                     </span>
                   </div>
 
-                  {/* Badges */}
-                  {(hasOptional || !isPast) && (
-                    <div className="shrink-0 flex flex-col items-end gap-1">
-                      {hasOptional && (
-                        holiday.type === 'optional' ? (
-                          <span className="px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-300">
-                            Optional
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900/50 dark:text-emerald-300">
-                            Mandatory
-                          </span>
-                        )
-                      )}
-                      {!isPast && (
-                        <span className="px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider bg-primary-light/40 text-primary border border-primary-light dark:bg-slate-800/40 dark:border-slate-800/60 dark:text-slate-350">
-                          Upcoming
+                  {/* Optional / Mandatory tag (only when the company has both kinds) */}
+                  {hasOptional && (
+                    <div className="shrink-0 flex items-center">
+                      {holiday.type === 'optional' ? (
+                        <span className="px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-300">
+                          Optional
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900/50 dark:text-emerald-300">
+                          Mandatory
                         </span>
                       )}
                     </div>
