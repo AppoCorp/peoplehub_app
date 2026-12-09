@@ -76,6 +76,8 @@ export interface HolidayRecord {
   id: number;
   occassion: string;
   date: string;
+  /** 'holiday' (mandatory) or 'optional' */
+  type?: string;
 }
 
 /** Add Leave form settings from the website (People > Fields > Leave Fields) */
@@ -646,7 +648,8 @@ class ApiService {
 
   public static async getHolidays(baseUrl: string, token: string): Promise<HolidayRecord[]> {
     const headers = this.getHeaders(baseUrl, token);
-    headers['x-target-path'] = '/api/v1/holiday?limit=200';
+    // with_optional: optional holidays too, each with its type
+    headers['x-target-path'] = '/api/v1/holiday?limit=200&with_optional=1';
 
     const response = await fetch('/api/proxy', {
       method: 'GET',
