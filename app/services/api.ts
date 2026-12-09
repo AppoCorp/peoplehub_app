@@ -228,6 +228,8 @@ export interface ExpenseCategory {
   category_name: string;
   is_bill_mandatory?: boolean;
   is_project_mandatory?: boolean;
+  /** This category's subcategories (shown when Expense Subcategory is switched on in the website's Expense Fields) */
+  subcategory_list?: { id: number; name: string }[];
 }
 
 export interface ExpenseProject {
@@ -988,7 +990,8 @@ class ApiService {
     file: File | null,
     customFieldsData?: Record<string, any>,
     projectId?: string | number | null,
-    description?: string
+    description?: string,
+    subcategoryId?: string | number | null
   ): Promise<any> {
     const headers = this.getHeaders(baseUrl, token);
     headers['x-target-path'] = '/api/v1/expense';
@@ -1032,6 +1035,10 @@ class ApiService {
 
     if (category) {
       formData.append('category_id', category);
+    }
+
+    if (subcategoryId) {
+      formData.append('subcategory_id', subcategoryId.toString());
     }
 
     if (projectId) {
