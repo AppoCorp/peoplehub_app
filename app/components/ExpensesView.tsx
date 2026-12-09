@@ -209,6 +209,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
 
   // What Settings > Expense > Fields says about each form: optional fields shown or hidden, mandatory ones, custom fields
   const [formConfigs, setFormConfigs] = useState<Record<string, FormFieldConfig[] | null>>({ expense: null, claim: null, trip: null, advance: null });
+  // A form whose settings could not be loaded at all (none saved on the phone either): its optional fields show, as before
+  const [formConfigUnavailable, setFormConfigUnavailable] = useState<Record<string, boolean>>({});
   // The card whose saved custom field values are open, e.g. 'trip-12'
   const [openCustomKey, setOpenCustomKey] = useState<string | null>(null);
   const hasCustom = (m: string) => (formConfigs[m] || []).some((f) => f.custom);
@@ -220,19 +222,30 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   useEffect(() => {
     if (!session) return;
     (['expense', 'claim', 'trip', 'advance'] as const).forEach(async (m) => {
+      // The settings saved on the phone apply at once, so a field switched off never flashes up while the latest load
+      let hasCached = false;
+      try {
+        const cached = localStorage.getItem(`ph_cache_form_config_${m}`);
+        if (cached) {
+          setFormConfigs((prev) => ({ ...prev, [m]: JSON.parse(cached) }));
+          hasCached = true;
+        }
+      } catch {
+        // a damaged saved copy is replaced by the latest load
+      }
       try {
         const r = await ApiService.getFormConfig(session.baseUrl, session.token, m);
         setFormConfigs((prev) => ({ ...prev, [m]: r.fields }));
         localStorage.setItem(`ph_cache_form_config_${m}`, JSON.stringify(r.fields));
       } catch {
-        const cached = localStorage.getItem(`ph_cache_form_config_${m}`);
-        if (cached) setFormConfigs((prev) => ({ ...prev, [m]: JSON.parse(cached) }));
+        if (!hasCached) setFormConfigUnavailable((prev) => ({ ...prev, [m]: true }));
       }
     });
   }, [session]);
 
-  // An optional built-in field shows unless the admin hid it (before the settings arrive, everything shows as before)
-  const shown = (m: string, key: string) => !formConfigs[m] || formConfigs[m]!.some((f) => f.key === key);
+  // An optional built-in field shows only when the admin's settings say so; until they arrive it stays hidden
+  // (if they can't be loaded at all and none are saved on the phone, it shows, as before)
+  const shown = (m: string, key: string) => (formConfigs[m] ? formConfigs[m]!.some((f) => f.key === key) : !!formConfigUnavailable[m]);
   const mandatoryField = (m: string, key: string) => !!formConfigs[m]?.find((f) => f.key === key)?.mandatory;
   // Expense Subcategory: only when switched on in the website's Expense Fields, and only for a category that has subcategories
   const subcategoryOptions = categories.find((c) => c.id.toString() === selectedCategoryId)?.subcategory_list || [];
