@@ -593,7 +593,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
       setCustomFieldsValues({});
       setExpenseDescription('');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      setSuccessMsg('Expense claim submitted successfully');
+      setSuccessMsg(menu.claims ? 'Expense saved as draft' : 'Expense submitted successfully');
       setShowApplyForm(false);
       
       // Reload
@@ -3708,7 +3708,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
           </div>
           )}
 
-          {/* Submit Button */}
+          {/* Submit Button: when Expense Claims is off there is no claim to bundle into, so the expense is
+              submitted directly for approval; when claims is on it is saved as a draft to bundle later. */}
           <button
             type="submit"
             disabled={isSubmitting}
@@ -3717,10 +3718,10 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4.5 h-4.5 animate-spin" />
-                SAVING DRAFT...
+                {menu.claims ? 'SAVING DRAFT...' : 'SUBMITTING...'}
               </>
             ) : (
-              'Save as Draft'
+              menu.claims ? 'Save as Draft' : 'Submit'
             )}
           </button>
           {expenseRoutingText && (
