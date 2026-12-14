@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import ApiService, { UserSession, ExpenseCategory } from '../services/api';
 
 export function useBackgroundSync(
@@ -113,26 +113,45 @@ export function useBackgroundSync(
     console.log('[BackgroundSync] Sync complete.');
   }, [session, isAuthenticated]);
 
+  // Each sync makes about 9 requests. It used to run every 60 seconds in every open app, visible or not
+  // (about 720 requests a minute with 80 people). Now: right away when the app opens or comes back to the
+  // front (at most once a minute), every 5 minutes while it stays visible, and never in the background.
+  const lastSyncRef = useRef(0);
+  const MIN_GAP_MS = 60 * 1000;
+  const VISIBLE_INTERVAL_MS = 5 * 60 * 1000;
+
   useEffect(() => {
     if (!isAuthenticated || !session) return;
 
-    // Trigger sync immediately on mount or login
-    syncData();
-
-    // Refresh every 60 seconds
-    const interval = setInterval(syncData, 60000);
-
-    // Refresh when the app window/tab gets focused
-    const handleFocus = () => {
-      console.log('[BackgroundSync] Window focused, triggering refresh...');
+    const syncIfDue = (minGap: number) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastSyncRef.current < minGap) return;
+      lastSyncRef.current = Date.now();
       syncData();
     };
 
+    // Trigger sync immediately on mount or login
+    lastSyncRef.current = Date.now();
+    syncData();
+
+    const interval = setInterval(() => syncIfDue(VISIBLE_INTERVAL_MS - 1000), VISIBLE_INTERVAL_MS);
+
+    // Refresh when the app window/tab gets focused or becomes visible again
+    const handleFocus = () => {
+      console.log('[BackgroundSync] Window focused, triggering refresh...');
+      syncIfDue(MIN_GAP_MS);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncIfDue(MIN_GAP_MS);
+    };
+
     window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [session, isAuthenticated, syncData]);
 }
