@@ -100,8 +100,9 @@ async function handleProxy(request: NextRequest) {
   } catch (error: any) {
     console.error('Proxy Error:', error);
     return NextResponse.json(
-      { message: error.message || 'Internal proxy router error' },
-      { status: 500 }
+      // The server could not be reached (e.g. "fetch failed"): say so in plain words
+      { message: "Couldn't reach the server. Please check your connection and try again." },
+      { status: 502 }
     );
   }
 }
