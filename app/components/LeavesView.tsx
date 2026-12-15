@@ -1708,7 +1708,6 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
                               </span>
                             </div>
                           )}
-                          {isPending && <span className="text-[11px] text-slate-400 dark:text-slate-500">Waiting for approval</span>}
                         </div>
                       </div>
                     );
