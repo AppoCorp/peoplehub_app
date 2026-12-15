@@ -763,8 +763,26 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
   }, [compOffRequests, leaves, leaveTypes]);
 
   const compOffState = (req: CompOffRecord) => {
+    if ((req.status || '').toLowerCase() !== 'approved') return null;
+
+    // The server's figures when it sends them; otherwise worked out here from the leave days
+    if (req.usage) {
+      const u = req.usage;
+      const kind: 'available' | 'used' | 'expired' = u.state === 'used' ? 'used' : u.state === 'expired' ? 'expired' : 'available';
+      return {
+        total: Number(u.total) || 0,
+        used: Number(u.used) || 0,
+        left: Number(u.left) || 0,
+        usedOn: u.used_on || [],
+        expires: u.expires_at || '',
+        expired: kind === 'expired',
+        daysLeft: u.days_to_expiry,
+        kind,
+      };
+    }
+
     const usage = compOffUsage[String(req.id)];
-    if ((req.status || '').toLowerCase() !== 'approved' || !usage) return null;
+    if (!usage) return null;
     const left = Math.max(0, usage.total - usage.used);
     const expires = usage.expires;
     const expired = left > 0 && (!!req.lapsed || (!!expires && expires < localTodayStr));
@@ -1691,12 +1709,12 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
                                   state.kind === 'used' ? 'bg-blue-50 text-blue-700'
                                     : state.kind === 'expired' ? 'bg-rose-50 text-rose-700'
-                                    : state.daysLeft !== null && state.daysLeft <= 7 ? 'bg-orange-50 text-orange-700'
+                                    : state.daysLeft !== null && state.daysLeft <= 10 ? 'bg-orange-50 text-orange-700'
                                     : 'bg-green-50 text-green-700'}`}>
                                   {state.kind === 'used' ? 'Fully used'
                                     : state.kind === 'expired' ? `Expired · ${fmtDays(state.left)} unused`
-                                    : state.used > 0 ? `${state.used} of ${state.total} used${state.daysLeft !== null && state.daysLeft <= 7 ? ` · expires in ${fmtDays(Math.max(0, state.daysLeft))}` : ''}`
-                                    : `${fmtDays(state.left)} available${state.daysLeft !== null && state.daysLeft <= 7 ? ` · expires in ${fmtDays(Math.max(0, state.daysLeft))}` : ''}`}
+                                    : state.used > 0 ? `${state.used} of ${state.total} used${state.daysLeft !== null && state.daysLeft <= 10 ? ` · expires in ${fmtDays(Math.max(0, state.daysLeft))}` : ''}`
+                                    : `${fmtDays(state.left)} available${state.daysLeft !== null && state.daysLeft <= 10 ? ` · expires in ${fmtDays(Math.max(0, state.daysLeft))}` : ''}`}
                                 </span>
                               </div>
                               <span className="text-[11px] text-slate-400 dark:text-slate-500">

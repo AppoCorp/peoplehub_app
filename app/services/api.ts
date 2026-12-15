@@ -125,6 +125,16 @@ export interface CompOffRecord {
   expires_at?: string | null;
   lapsed?: number;
   leave_type?: LeaveType;
+  /** Worked out by the server: days used and left, the dates taken, and available / expiring / used / expired */
+  usage?: {
+    total: number;
+    used: number;
+    left: number;
+    used_on: string[];
+    expires_at: string | null;
+    days_to_expiry: number | null;
+    state: string;
+  } | null;
 }
 
 export interface ExpenseRecord {
