@@ -1112,24 +1112,8 @@ class ApiService {
       console.warn('Failed to fetch expense projects from /expense/projects:', e);
     }
 
-    // Fallback to /api/v1/project
-    try {
-      const projHeaders = this.getHeaders(baseUrl, token);
-      projHeaders['x-target-path'] = '/api/v1/project?fields=id,project_name&limit=500';
-      const fallbackRes = await fetch('/api/proxy', {
-        method: 'GET',
-        headers: projHeaders,
-      });
-      if (fallbackRes.ok) {
-        const fallbackData = await this.handleResponse(fallbackRes);
-        if (Array.isArray(fallbackData)) {
-          return fallbackData;
-        }
-      }
-    } catch (e) {
-      console.warn('Fallback project fetch failed:', e);
-    }
-
+    // Only Expense projects (Expense > Settings > Projects): a project of the Projects module cannot be linked to
+    // an expense, so it is never offered here
     return [];
   }
 

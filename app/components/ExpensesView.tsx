@@ -3517,16 +3517,16 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             />
           </div>
 
-          {/* Currency and Amount Fields */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          {/* Currency and Amount Fields: currency a fixed width that fits "₹ INR", amount the rest; labels on one line */}
+          <div className="flex gap-3 items-start">
+            <div className="flex flex-col gap-2 w-[112px] shrink-0">
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
                 Currency <span className="text-red-500">*</span>
               </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:text-slate-200"
+                className="w-full pl-3 pr-2 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:text-slate-200"
               >
                 <option value="INR">₹ INR</option>
                 <option value="USD">$ USD</option>
@@ -3534,8 +3534,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
               </select>
             </div>
             
-            <div className="col-span-2 flex flex-col gap-2">
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+            <div className="flex-1 min-w-0 flex flex-col gap-2">
+              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
                 Amount <span className="text-red-500">*</span>
               </label>
               <input
