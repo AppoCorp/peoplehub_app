@@ -219,15 +219,20 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   const [tripCustom, setTripCustom] = useState<Record<string, any>>({});
   const [advanceCustom, setAdvanceCustom] = useState<Record<string, any>>({});
 
-  useEffect(() => {
+  // Form settings (Expense > Fields on the website). The copy saved on the phone shows at once; the latest is asked
+  // for every time a form opens and when the app comes back to the screen. The saved copy belongs to this site and
+  // user, so another organization's settings never show. If the latest can't be loaded, the form says so (Retry).
+  const [formConfigStale, setFormConfigStale] = useState<Record<string, boolean>>({});
+  const formConfigKey = (m: string) => `ph_cache_form_config_${m}_${(session?.baseUrl || '').replace(/[^a-z0-9]/gi, '')}_${session?.userId || ''}`;
+
+  const loadFormConfigs = React.useCallback(() => {
     if (!session) return;
     (['expense', 'claim', 'trip', 'advance'] as const).forEach(async (m) => {
-      // The settings saved on the phone apply at once, so a field switched off never flashes up while the latest load
       let hasCached = false;
       try {
-        const cached = localStorage.getItem(`ph_cache_form_config_${m}`);
+        const cached = localStorage.getItem(formConfigKey(m));
         if (cached) {
-          setFormConfigs((prev) => ({ ...prev, [m]: JSON.parse(cached) }));
+          setFormConfigs((prev) => (prev[m] ? prev : { ...prev, [m]: JSON.parse(cached) }));
           hasCached = true;
         }
       } catch {
@@ -236,12 +241,43 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
       try {
         const r = await ApiService.getFormConfig(session.baseUrl, session.token, m);
         setFormConfigs((prev) => ({ ...prev, [m]: r.fields }));
-        localStorage.setItem(`ph_cache_form_config_${m}`, JSON.stringify(r.fields));
+        setFormConfigStale((prev) => ({ ...prev, [m]: false }));
+        localStorage.setItem(formConfigKey(m), JSON.stringify(r.fields));
       } catch {
+        setFormConfigStale((prev) => ({ ...prev, [m]: true }));
         if (!hasCached) setFormConfigUnavailable((prev) => ({ ...prev, [m]: true }));
       }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
+
+  useEffect(() => {
+    // Saved copies from before they were kept per site and user could belong to another organization: drop them
+    (['expense', 'claim', 'trip', 'advance'] as const).forEach((m) => localStorage.removeItem(`ph_cache_form_config_${m}`));
+    loadFormConfigs();
+  }, [loadFormConfigs]);
+
+  // Fresh settings whenever a form opens, and when the app comes back to the screen
+  useEffect(() => {
+    if (showApplyForm || showClaimForm || showTripForm || showAdvanceForm) loadFormConfigs();
+  }, [showApplyForm, showClaimForm, showTripForm, showAdvanceForm, loadFormConfigs]);
+
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') loadFormConfigs(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [loadFormConfigs]);
+
+  const formConfigNotice = (m: string) => formConfigStale[m] ? (
+    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs text-amber-800 dark:text-amber-300">
+      <span>Couldn&apos;t load the latest form settings. Some fields may be out of date.</span>
+      <button type="button" onClick={() => loadFormConfigs()} className="font-bold underline shrink-0 cursor-pointer">Retry</button>
+    </div>
+  ) : null;
 
   // An optional built-in field shows only when the admin's settings say so; until they arrive it stays hidden
   // (if they can't be loaded at all and none are saved on the phone, it shows, as before)
@@ -3503,6 +3539,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
         <form noValidate onSubmit={handleApplySubmit} className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800/60 shadow-sm flex flex-col gap-5">
           
           {/* Item Name input */}
+          {formConfigNotice('expense')}
           <div className="flex flex-col gap-2">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Item Name <span className="text-red-500">*</span>
