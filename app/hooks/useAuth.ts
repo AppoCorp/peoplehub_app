@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import ApiService, { UserSession } from '../services/api';
+import ApiService, { SESSION_ENDED_EVENT, UserSession } from '../services/api';
 
 const SESSION_KEY = 'ph_session';
 
@@ -128,6 +128,17 @@ export function useAuth() {
     localStorage.removeItem(SESSION_KEY);
     setSession(null);
   };
+
+  // The server ended this sign-in (expired or revoked): go back to the login screen instead of failing on every screen
+  useEffect(() => {
+    const onSessionEnded = () => {
+      if (localStorage.getItem(SESSION_KEY)) {
+        logout();
+      }
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+  }, []);
 
   return {
     session,

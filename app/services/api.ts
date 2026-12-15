@@ -1,5 +1,10 @@
 // Client-side API Service that queries the server proxy route at /api/proxy to bypass CORS
 
+// Sent when the server says the stored sign-in is no longer valid (HTTP 401: it expired after 60 days without use,
+// or was ended by a password change or by an admin). useAuth listens and signs out, which shows the login screen.
+// Sign-in failures use 403, so a wrong password never triggers this.
+export const SESSION_ENDED_EVENT = 'ph:session-ended';
+
 export interface ExpenseMenu {
   trips: boolean;
   expenses: boolean;
@@ -311,6 +316,10 @@ class ApiService {
     }
     
     if (!response.ok) {
+      if (response.status === 401 && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      }
+
       let errorMessage = typeof body === 'string' 
         ? body 
         : (body?.message || body?.error || 'Request failed');
