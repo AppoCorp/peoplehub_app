@@ -547,8 +547,28 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   const isBillMandatory = categories.some((c) => c.is_bill_mandatory === true);
   const isProjectMandatory = categories.some((c) => c.is_project_mandatory === true);
 
+  // Claims off: the form offers Save as Draft and Submit; which one was pressed
+  const expenseActionRef = useRef<'draft' | 'submit'>('submit');
+  const [submittingDraftId, setSubmittingDraftId] = useState<number | null>(null);
+
+  const handleSubmitDraft = async (id: number) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setSubmittingDraftId(id);
+    try {
+      await ApiService.submitExpenseDraft(session.baseUrl, session.token, id);
+      setSuccessMsg('Expense submitted for approval');
+      await loadData(true);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not submit the expense');
+    } finally {
+      setSubmittingDraftId(null);
+    }
+  };
+
   const handleApplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const saveAsDraft = menu.claims || expenseActionRef.current === 'draft';
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -616,7 +636,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
         customFieldsValues,
         selectedProjectId || null,
         expenseDescription.trim(),
-        showSubcategory ? selectedSubcategoryId || null : null
+        showSubcategory ? selectedSubcategoryId || null : null,
+        saveAsDraft ? 'draft' : 'pending'
       );
 
       // Reset form
@@ -629,7 +650,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
       setCustomFieldsValues({});
       setExpenseDescription('');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      setSuccessMsg(menu.claims ? 'Expense saved as draft' : 'Expense submitted successfully');
+      setSuccessMsg(saveAsDraft ? 'Expense saved as draft' : 'Expense submitted successfully');
+      expenseActionRef.current = 'submit';
       setShowApplyForm(false);
       
       // Reload
@@ -3745,22 +3767,37 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
           </div>
           )}
 
-          {/* Submit Button: when Expense Claims is off there is no claim to bundle into, so the expense is
-              submitted directly for approval; when claims is on it is saved as a draft to bundle later. */}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-4 bg-primary hover:bg-primary-hover text-white font-bold rounded-2xl text-sm tracking-wider active:scale-[0.98] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-primary/10 mt-2"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4.5 h-4.5 animate-spin" />
-                {menu.claims ? 'SAVING DRAFT...' : 'SUBMITTING...'}
-              </>
-            ) : (
-              menu.claims ? 'Save as Draft' : 'Submit'
+          {/* Claims on: one button, Save as Draft (bundled into a claim later). Claims off: Save as Draft (finish later)
+              and Submit (straight for approval), as on the website */}
+          <div className={`flex gap-3 mt-2 ${menu.claims ? '' : 'flex-row'}`}>
+            {!menu.claims && (
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                onClick={() => { expenseActionRef.current = 'draft'; }}
+                className="flex-1 py-4 bg-white dark:bg-slate-900 border border-primary text-primary font-bold rounded-2xl text-sm tracking-wider active:scale-[0.98] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isSubmitting && expenseActionRef.current === 'draft' ? (
+                  <><Loader2 className="w-4.5 h-4.5 animate-spin" /> SAVING...</>
+                ) : 'Save as Draft'}
+              </button>
             )}
-          </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              onClick={() => { expenseActionRef.current = menu.claims ? 'draft' : 'submit'; }}
+              className="flex-1 w-full py-4 bg-primary hover:bg-primary-hover text-white font-bold rounded-2xl text-sm tracking-wider active:scale-[0.98] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-primary/10"
+            >
+              {isSubmitting && (menu.claims || expenseActionRef.current === 'submit') ? (
+                <>
+                  <Loader2 className="w-4.5 h-4.5 animate-spin" />
+                  {menu.claims ? 'SAVING DRAFT...' : 'SUBMITTING...'}
+                </>
+              ) : (
+                menu.claims ? 'Save as Draft' : 'Submit'
+              )}
+            </button>
+          </div>
           {expenseRoutingText && (
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-1">
               {expenseRoutingText}
@@ -3906,6 +3943,17 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                         <span className="text-sm font-black text-slate-800 dark:text-slate-100">
                           {symbol} {parseFloat(expense.price || '0').toFixed(2)}
                         </span>
+                        {/* Claims off: your own draft can be sent for approval from here */}
+                        {!menu.claims && expenseViewType === 'my' && status.toLowerCase() === 'draft' && (
+                          <button
+                            type="button"
+                            disabled={submittingDraftId === expense.id}
+                            onClick={(e) => { e.stopPropagation(); handleSubmitDraft(expense.id); }}
+                            className="px-3 py-1 rounded-lg bg-primary text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                          >
+                            {submittingDraftId === expense.id ? 'Submitting...' : 'Submit'}
+                          </button>
+                        )}
                       </div>
                     </div>
                     {openCustomKey === `expense-${expense.id}` && <CustomValuesPanel session={session} module="expense" id={expense.id} />}

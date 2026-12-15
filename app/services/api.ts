@@ -1004,7 +1004,8 @@ class ApiService {
     customFieldsData?: Record<string, any>,
     projectId?: string | number | null,
     description?: string,
-    subcategoryId?: string | number | null
+    subcategoryId?: string | number | null,
+    status: 'pending' | 'draft' = 'pending'
   ): Promise<any> {
     const headers = this.getHeaders(baseUrl, token);
     headers['x-target-path'] = '/api/v1/expense';
@@ -1039,7 +1040,7 @@ class ApiService {
 
     formData.append('exchange_rate', finalExchangeRate.toString());
     formData.append('currency_code', currencyCode);
-    formData.append('status', 'pending');
+    formData.append('status', status);
     formData.append('description', description || 'Expense submitted via mobile web app');
     formData.append('user_id', userId);
     formData.append('user[id]', userId);
@@ -1211,6 +1212,14 @@ class ApiService {
 
     const res = await this.handleResponse(response);
     return Array.isArray(res) ? res : (res?.data || []);
+  }
+
+  /** Send one of your own draft expenses for approval (companies with expense claims switched off) */
+  public static async submitExpenseDraft(baseUrl: string, token: string, id: number | string): Promise<any> {
+    const headers = this.getHeaders(baseUrl, token);
+    headers['x-target-path'] = `/api/v1/expense/${id}/submit`;
+    const response = await fetch('/api/proxy', { method: 'POST', headers, body: JSON.stringify({}) });
+    return this.handleResponse(response);
   }
 
   public static async createExpenseClaim(
