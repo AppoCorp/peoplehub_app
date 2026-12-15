@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   CalendarDays, 
   Plus, 
@@ -727,6 +727,57 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
       return startStr;
     }
   };
+
+  // Comp off credits: how much of each approved credit was used, oldest credit first (as the balance is spent),
+  // and whether what is left has expired. Worked out from the person's approved comp off leave days.
+  const [compOffFilter, setCompOffFilter] = useState<'all' | 'available' | 'used' | 'expired'>('all');
+  const [openReasonIds, setOpenReasonIds] = useState<Record<string, boolean>>({});
+  const compOffUsage = useMemo(() => {
+    const ymd = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
+    const compTypeIds = new Set(leaveTypes.filter(isEarnedCompOffType).map((t) => String(t.id)));
+    const credits = compOffRequests
+      .filter((c) => (c.status || '').toLowerCase() === 'approved')
+      .map((c) => ({ id: c.id, worked: ymd(c.date_worked), expires: ymd(c.expires_at), total: parseFloat(String(c.days || 1)) || 1, used: 0, usedOn: [] as string[] }))
+      .sort((a, b) => a.worked.localeCompare(b.worked));
+    const days = leaves
+      .filter((l) => (l.status || '').toLowerCase() === 'approved' && compTypeIds.has(String(l.leave_type_id)))
+      .map((l) => ({ date: ymd(l.leave_date), value: (l.duration || '').toLowerCase().includes('half') ? 0.5 : 1 }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    for (const day of days) {
+      let need = day.value;
+      for (const c of credits) {
+        if (need <= 0) break;
+        const left = c.total - c.used;
+        if (left <= 0 || (c.worked && c.worked > day.date) || (c.expires && day.date > c.expires)) continue;
+        const take = Math.min(left, need);
+        c.used += take;
+        need -= take;
+        if (!c.usedOn.includes(day.date)) c.usedOn.push(day.date);
+      }
+    }
+
+    const map: Record<string, { total: number; used: number; usedOn: string[]; expires: string }> = {};
+    credits.forEach((c) => { map[String(c.id)] = c; });
+    return map;
+  }, [compOffRequests, leaves, leaveTypes]);
+
+  const compOffState = (req: CompOffRecord) => {
+    const usage = compOffUsage[String(req.id)];
+    if ((req.status || '').toLowerCase() !== 'approved' || !usage) return null;
+    const left = Math.max(0, usage.total - usage.used);
+    const expires = usage.expires;
+    const expired = left > 0 && (!!req.lapsed || (!!expires && expires < localTodayStr));
+    const daysLeft = expires ? Math.ceil((new Date(expires + 'T00:00:00').getTime() - new Date(localTodayStr + 'T00:00:00').getTime()) / 86400000) : null;
+    const kind: 'available' | 'used' | 'expired' = left <= 0 ? 'used' : expired ? 'expired' : 'available';
+    return { ...usage, left, expired, daysLeft, kind };
+  };
+
+  const shortDate = (v: string) => {
+    const d = new Date(v + 'T00:00:00');
+    return isNaN(d.getTime()) ? v : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const fmtDays = (n: number) => (n % 1 === 0 ? String(n) : n.toFixed(1)) + (n === 1 ? ' day' : ' days');
 
   const getStatusColor = (status: string) => {
     const cleanStatus = (status || '').toLowerCase().trim();
@@ -1520,19 +1571,36 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
                   <h3 className="text-xs font-bold text-slate-500 mt-2">No comp off requests</h3>
                 </div>
               ) : (
+                <>
+                <div className="flex gap-2 mb-3 overflow-x-auto">
+                  {(['all', 'available', 'used', 'expired'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setCompOffFilter(f)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ${compOffFilter === f ? 'bg-[#132868] text-white border-[#132868]' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700'}`}
+                    >
+                      {f === 'all' ? 'All' : f === 'available' ? 'Available' : f === 'used' ? 'Used' : 'Expired'}
+                    </button>
+                  ))}
+                </div>
                 <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800/80 overflow-hidden shadow-sm divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {compOffRequests.map((req, idx) => {
+                  {compOffRequests.filter((req) => compOffFilter === 'all' || compOffState(req)?.kind === compOffFilter).length === 0 && (
+                    <div className="py-10 text-center text-xs font-bold text-slate-400">Nothing here</div>
+                  )}
+                  {compOffRequests.filter((req) => compOffFilter === 'all' || compOffState(req)?.kind === compOffFilter).map((req, idx) => {
                     const status = req.status || 'Pending';
                     const days = parseFloat((req.days || 1).toString());
                     const isPending = status.toLowerCase().trim() === 'pending';
                     const typeName = req.leave_type?.type_name || 'Earned/ Comp Off';
                     const itemId = `compoff-${req.id || idx}`;
                     const isMenuOpen = openActionMenuId === itemId;
+                    const state = compOffState(req);
 
                     return (
                       <div
                         key={itemId}
-                        className="p-3.5 sm:p-4 flex items-center gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors relative"
+                        className="p-3.5 sm:p-4 flex items-start gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors relative"
                       >
                         {/* Left Column: Avatar Icon */}
                         <div className="w-10 h-10 rounded-2xl bg-[#eef4fe] dark:bg-blue-950/40 text-[#132868] dark:text-[#93b0f8] flex items-center justify-center shrink-0 border border-[#132868]/20 dark:border-blue-800/30">
@@ -1589,37 +1657,64 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
                             </div>
                           </div>
 
-                          {/* Row 2: Worked Date & Reason (Left) & Status Badges (Right) */}
+                          {/* Row 2: Worked date (left) & status (right) */}
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 font-medium truncate">
-                              <span className="shrink-0">Worked: {formatDateDisplay(req.date_worked, req.end_date_worked)}</span>
-                              {req.reason && (
-                                <>
-                                  <span className="text-slate-300 dark:text-slate-600 shrink-0">•</span>
-                                  <div className="flex items-center gap-1 min-w-0 truncate text-slate-500 dark:text-slate-400">
-                                    <FileText className="w-3 h-3 shrink-0 text-slate-400" />
-                                    <span className="truncate">{req.reason}</span>
-                                  </div>
-                                </>
-                              )}
-                            </div>
-
+                            <span className="text-xs text-slate-400 dark:text-slate-500 font-medium truncate">
+                              Worked: {formatDateDisplay(req.date_worked, req.end_date_worked)}
+                            </span>
                             <div className="flex items-center gap-1 shrink-0">
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(status)}`}>
-                                {status}
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(state?.kind === 'expired' ? 'rejected' : status)}`}>
+                                {state?.kind === 'expired' ? 'Expired' : status}
                               </span>
-                              {req.lapsed ? (
-                                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
-                                  Lapsed
-                                </span>
-                              ) : null}
                             </div>
                           </div>
+
+                          {/* Work done: one line, "More" opens the rest */}
+                          {req.reason && (
+                            <ReasonLine
+                              text={req.reason}
+                              open={!!openReasonIds[itemId]}
+                              onToggle={() => setOpenReasonIds((o) => ({ ...o, [itemId]: !o[itemId] }))}
+                            />
+                          )}
+
+                          {/* Approved credit: how much is used, left or expired */}
+                          {state && (
+                            <div className="mt-1 flex flex-col gap-1">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-1.5 rounded bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded ${state.kind === 'used' ? 'bg-blue-600' : 'bg-green-600'}`}
+                                    style={{ width: `${Math.min(100, (state.used / state.total) * 100)}%` }}
+                                  />
+                                </div>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                                  state.kind === 'used' ? 'bg-blue-50 text-blue-700'
+                                    : state.kind === 'expired' ? 'bg-rose-50 text-rose-700'
+                                    : state.daysLeft !== null && state.daysLeft <= 7 ? 'bg-orange-50 text-orange-700'
+                                    : 'bg-green-50 text-green-700'}`}>
+                                  {state.kind === 'used' ? 'Fully used'
+                                    : state.kind === 'expired' ? `Expired · ${fmtDays(state.left)} unused`
+                                    : state.used > 0 ? `${state.used} of ${state.total} used${state.daysLeft !== null && state.daysLeft <= 7 ? ` · expires in ${fmtDays(Math.max(0, state.daysLeft))}` : ''}`
+                                    : `${fmtDays(state.left)} available${state.daysLeft !== null && state.daysLeft <= 7 ? ` · expires in ${fmtDays(Math.max(0, state.daysLeft))}` : ''}`}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                                {state.kind === 'used'
+                                  ? `Taken as leave on ${state.usedOn.map(shortDate).join(', ')}`
+                                  : state.kind === 'expired'
+                                    ? `Lapsed${state.expires ? ` on ${shortDate(state.expires)}` : ''}${state.used > 0 ? ` · used on ${state.usedOn.map(shortDate).join(', ')}` : ''}`
+                                    : `${state.used > 0 ? `Used on ${state.usedOn.map(shortDate).join(', ')} · ` : ''}${state.expires ? `Use by ${shortDate(state.expires)}${state.daysLeft !== null ? ` · ${fmtDays(Math.max(0, state.daysLeft))} left` : ''}` : 'No expiry'}`}
+                              </span>
+                            </div>
+                          )}
+                          {isPending && <span className="text-[11px] text-slate-400 dark:text-slate-500">Waiting for approval</span>}
                         </div>
                       </div>
                     );
                   })}
                 </div>
+                </>
               )
             )}
           </div>
@@ -1684,3 +1779,34 @@ export default function LeavesView({ session, onBackToDashboard }: LeavesViewPro
   );
 }
 
+
+/** A comp off reason on one line; "More" at the end when it does not fit, opening the whole text */
+function ReasonLine({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [overflows, setOverflows] = useState(false);
+
+  useEffect(() => {
+    const check = () => {
+      const el = ref.current;
+      if (el && !open) setOverflows(el.scrollWidth > el.clientWidth + 1);
+    };
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [text, open]);
+
+  return (
+    <div className="flex items-start gap-1 text-xs text-slate-600 dark:text-slate-300 min-w-0">
+      <FileText className="w-3 h-3 shrink-0 text-slate-400 mt-0.5" />
+      <span ref={ref} className={open ? 'whitespace-pre-wrap break-words min-w-0' : 'truncate min-w-0 flex-1'}>
+        {text}
+        {open && (
+          <button type="button" onClick={onToggle} className="ml-1 text-[#1d82f5] font-bold cursor-pointer">Less</button>
+        )}
+      </span>
+      {!open && overflows && (
+        <button type="button" onClick={onToggle} className="shrink-0 text-[#1d82f5] font-bold cursor-pointer">More</button>
+      )}
+    </div>
+  );
+}
