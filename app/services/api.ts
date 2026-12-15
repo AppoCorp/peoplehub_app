@@ -1005,10 +1005,12 @@ class ApiService {
     projectId?: string | number | null,
     description?: string,
     subcategoryId?: string | number | null,
-    status: 'pending' | 'draft' = 'pending'
+    status: 'pending' | 'draft' = 'pending',
+    expenseId?: number | null
   ): Promise<any> {
     const headers = this.getHeaders(baseUrl, token);
-    headers['x-target-path'] = '/api/v1/expense';
+    // With an id: that draft is updated (sent as POST with _method=PUT, so the receipt file goes along)
+    headers['x-target-path'] = expenseId ? `/api/v1/expense/${expenseId}` : '/api/v1/expense';
     
     // Format purchase date cleanly (YYYY-MM-DD)
     let formattedDate = purchaseDate;
@@ -1062,6 +1064,10 @@ class ApiService {
 
     if (file) {
       formData.append('bill', file, file.name);
+    }
+
+    if (expenseId) {
+      formData.append('_method', 'PUT');
     }
 
     if (customFieldsData) {
@@ -1212,6 +1218,14 @@ class ApiService {
 
     const res = await this.handleResponse(response);
     return Array.isArray(res) ? res : (res?.data || []);
+  }
+
+  /** One expense with what the edit form needs */
+  public static async getExpenseForEdit(baseUrl: string, token: string, id: number | string): Promise<any> {
+    const headers = this.getHeaders(baseUrl, token);
+    headers['x-target-path'] = `/api/v1/expense/${id}?fields=id,item_name,price,purchase_date,purchase_from,description,category_id,subcategory_id,status,currency{id,currency_code},project{id}`;
+    const response = await fetch('/api/proxy', { method: 'GET', headers });
+    return this.handleResponse(response);
   }
 
   /** Send one of your own draft expenses for approval (companies with expense claims switched off) */

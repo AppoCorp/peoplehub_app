@@ -551,6 +551,30 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   const expenseActionRef = useRef<'draft' | 'submit'>('submit');
   const [submittingDraftId, setSubmittingDraftId] = useState<number | null>(null);
 
+  // Editing one of your own drafts: the form opens filled in; saving keeps it a draft, Submit also sends it
+  const [editingExpenseId, setEditingExpenseId] = useState<number | null>(null);
+
+  const handleEditDraft = async (id: number) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const exp = await ApiService.getExpenseForEdit(session.baseUrl, session.token, id);
+      setEditingExpenseId(id);
+      setItemName(exp.item_name || '');
+      setPrice(exp.price != null ? String(exp.price) : '');
+      setPurchaseDate(exp.purchase_date ? String(exp.purchase_date).slice(0, 10) : '');
+      setPurchasedFrom(exp.purchase_from || '');
+      setExpenseDescription(exp.description && exp.description !== 'Expense submitted via mobile web app' ? exp.description : '');
+      setSelectedCategoryId(exp.category_id ? String(exp.category_id) : '');
+      setSelectedSubcategoryId(exp.subcategory_id ? String(exp.subcategory_id) : '');
+      setSelectedProjectId(exp.project?.id ? String(exp.project.id) : '');
+      if (exp.currency?.currency_code) setCurrency(exp.currency.currency_code);
+      handleOpenApply();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not open the expense');
+    }
+  };
+
   const handleSubmitDraft = async (id: number) => {
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -593,7 +617,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
       return;
     }
 
-    if ((isBillMandatory || mandatoryField('expense', 'bill')) && shown('expense', 'bill') && !receiptFile) {
+    if ((isBillMandatory || mandatoryField('expense', 'bill')) && shown('expense', 'bill') && !receiptFile && !editingExpenseId) {
       setErrorMsg('Please attach a receipt');
       return;
     }
@@ -637,8 +661,15 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
         selectedProjectId || null,
         expenseDescription.trim(),
         showSubcategory ? selectedSubcategoryId || null : null,
-        saveAsDraft ? 'draft' : 'pending'
+        saveAsDraft || editingExpenseId ? 'draft' : 'pending',
+        editingExpenseId
       );
+
+      // An edited draft sent with Submit: saved, then sent for approval (the server checks the mandatory fields)
+      if (editingExpenseId && !saveAsDraft) {
+        await ApiService.submitExpenseDraft(session.baseUrl, session.token, editingExpenseId);
+      }
+      setEditingExpenseId(null);
 
       // Reset form
       setItemName('');
@@ -1144,6 +1175,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
         window.history.back();
       } else {
         setShowApplyForm(false);
+        setEditingExpenseId(null);
       }
     } else {
       if (typeof window !== 'undefined' && window.history.state?.submodule) {
@@ -1529,7 +1561,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                   ? (showClaimForm ? 'New Expense Claim' : 'Expense Claims')
                   : activeSubmodule === 'advances'
                     ? (showAdvanceForm ? 'New Advance Request' : 'Advances')
-                    : (showApplyForm ? 'Add Expense' 
+                    : (showApplyForm ? (editingExpenseId ? 'Edit Expense' : 'Add Expense') 
                     : 'Expenses')}
           </h2>
         </div>
@@ -3943,8 +3975,17 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                         <span className="text-sm font-black text-slate-800 dark:text-slate-100">
                           {symbol} {parseFloat(expense.price || '0').toFixed(2)}
                         </span>
-                        {/* Claims off: your own draft can be sent for approval from here */}
-                        {!menu.claims && expenseViewType === 'my' && status.toLowerCase() === 'draft' && (
+                        {/* Your own draft: Edit, and (claims off) Submit for approval */}
+                        {expenseViewType === 'my' && status.toLowerCase() === 'draft' && (
+                          <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleEditDraft(expense.id); }}
+                            className="px-3 py-1 rounded-lg border border-primary text-primary text-[11px] font-bold cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          {!menu.claims && (
                           <button
                             type="button"
                             disabled={submittingDraftId === expense.id}
@@ -3953,6 +3994,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                           >
                             {submittingDraftId === expense.id ? 'Submitting...' : 'Submit'}
                           </button>
+                          )}
+                          </div>
                         )}
                       </div>
                     </div>
