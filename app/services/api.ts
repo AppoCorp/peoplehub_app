@@ -1096,6 +1096,20 @@ class ApiService {
     return this.handleResponse(response);
   }
 
+  /** Can this person see team expenses? null when the server can't say (older server): the app then shows the tab as before */
+  public static async canSeeTeamExpenses(baseUrl: string, token: string): Promise<boolean | null> {
+    try {
+      const headers = this.getHeaders(baseUrl, token);
+      headers['x-target-path'] = '/api/v1/expense/can-see-team';
+      const response = await fetch('/api/proxy', { method: 'GET', headers });
+      if (!response.ok) return null;
+      const body = await response.json();
+      return typeof body?.can_see_team === 'boolean' ? body.can_see_team : null;
+    } catch {
+      return null;
+    }
+  }
+
   public static async getExpenseProjects(baseUrl: string, token: string): Promise<ExpenseProject[]> {
     try {
       const headers = this.getHeaders(baseUrl, token);

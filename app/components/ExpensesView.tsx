@@ -199,6 +199,18 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   // Dual View Switcher (Point 15)
   const [expenseViewType, setExpenseViewType] = useState<'my' | 'team'>('my');
   const [teamExpenses, setTeamExpenses] = useState<ExpenseRecord[]>([]);
+  // Team Expenses tab only for people who can see team expenses (managers, Expense admins, the additional approver)
+  const [canSeeTeam, setCanSeeTeam] = useState<boolean>(false);
+  useEffect(() => {
+    let alive = true;
+    ApiService.canSeeTeamExpenses(session.baseUrl, session.token).then((can) => {
+      if (alive) setCanSeeTeam(can === null ? true : can);
+    });
+    return () => { alive = false; };
+  }, [session.baseUrl, session.token]);
+  useEffect(() => {
+    if (!canSeeTeam && expenseViewType === 'team') setExpenseViewType('my');
+  }, [canSeeTeam, expenseViewType]);
   const [isLoadingTeamExpenses, setIsLoadingTeamExpenses] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState('');
   const [purchasedFrom, setPurchasedFrom] = useState('');
@@ -3897,6 +3909,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                 >
                   My Expenses ({expenses.length})
                 </button>
+                {canSeeTeam && (
                 <button
                   type="button"
                   onClick={() => {
@@ -3913,6 +3926,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                 >
                   Team Expenses ({teamExpenses.length})
                 </button>
+                )}
               </div>
             </div>
 
