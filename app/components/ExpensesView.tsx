@@ -199,15 +199,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
   // Dual View Switcher (Point 15)
   const [expenseViewType, setExpenseViewType] = useState<'my' | 'team'>('my');
   const [teamExpenses, setTeamExpenses] = useState<ExpenseRecord[]>([]);
-  // Team Expenses tab only for people who can see team expenses (managers, Expense admins, the additional approver)
-  const [canSeeTeam, setCanSeeTeam] = useState<boolean>(false);
-  useEffect(() => {
-    let alive = true;
-    ApiService.canSeeTeamExpenses(session.baseUrl, session.token).then((can) => {
-      if (alive) setCanSeeTeam(can === null ? true : can);
-    });
-    return () => { alive = false; };
-  }, [session.baseUrl, session.token]);
+  // The mobile app shows only the person's own expenses: no Team Expenses view for anyone
+  const canSeeTeam = false;
   useEffect(() => {
     if (!canSeeTeam && expenseViewType === 'team') setExpenseViewType('my');
   }, [canSeeTeam, expenseViewType]);
