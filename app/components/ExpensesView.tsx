@@ -3895,7 +3895,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
               </h3>
             </div>
 
-            {/* Dual View Pill Switcher (Item 15) */}
+            {/* My / Team switch only when there is a team view; otherwise just the history list (like Leaves) */}
+            {canSeeTeam && (
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-2">
               <div className="flex gap-2">
                 <button
@@ -3929,6 +3930,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
                 )}
               </div>
             </div>
+            )}
 
             {expenseViewType === 'team' && isLoadingTeamExpenses ? (
               <div className="flex flex-col gap-3">
