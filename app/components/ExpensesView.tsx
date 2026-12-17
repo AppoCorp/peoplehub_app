@@ -3844,7 +3844,8 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
               )}
             </button>
           </div>
-          {expenseRoutingText && (
+          {/* With claims on, an expense is only saved as a draft: it goes to nobody until its claim is submitted */}
+          {!menu.claims && expenseRoutingText && (
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-1">
               {expenseRoutingText}
             </p>
