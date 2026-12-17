@@ -5,6 +5,8 @@ export interface ExpenseMenu {
   expenses: boolean;
   claims: boolean;
   advances: boolean;
+  /** Order of the sections on the Expenses screen, set in Menu settings > Mobile App on the web */
+  order?: Array<'trips' | 'expenses' | 'claims' | 'advances'>;
 }
 
 export interface UserSession {
@@ -431,7 +433,9 @@ class ApiService {
       claims: isOn(m.claims),
       advances: isOn(m.advances),
     };
-    const enabled = isOn(companyData?.mobile_expense_status) && Object.values(menu).some(Boolean);
+    const enabled = isOn(companyData?.mobile_expense_status) && (menu.trips || menu.expenses || menu.claims || menu.advances);
+    const order = Array.isArray(companyData?.mobile_expense_order) ? companyData.mobile_expense_order : null;
+    if (order) menu.order = order;
     return { enabled, menu };
   }
 

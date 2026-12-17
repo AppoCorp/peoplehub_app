@@ -107,6 +107,11 @@ interface ExpensesViewProps {
 export default function ExpensesView({ session, onBackToDashboard }: ExpensesViewProps) {
   // Sections switched off for the mobile app in the web Menu settings (all on when unknown)
   const menu = session.mobileExpenseMenu ?? { trips: true, expenses: true, claims: true, advances: true };
+  // Position of a section card on the Expenses screen, as ordered in Menu settings on the web
+  const sectionOrder = (key: 'trips' | 'expenses' | 'claims' | 'advances') => {
+    const i = menu.order ? menu.order.indexOf(key) : -1;
+    return i === -1 ? 99 : i;
+  };
   const [activeSubmodule, setActiveSubmodule] = useState<'launcher' | 'expenses' | 'claims' | 'trips' | 'advances'>('launcher');
   const [hasLoadedExpenses, setHasLoadedExpenses] = useState(false);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
@@ -1579,6 +1584,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             {/* 1. Trips (Active Screen) */}
             {menu.trips && (
             <button
+              style={{ order: sectionOrder('trips') }}
               type="button"
               onClick={handleOpenTrips}
               className="w-full flex items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800/60 hover:border-sky-200 dark:hover:border-sky-900/40 transition-all cursor-pointer group active:scale-[0.99]"
@@ -1603,6 +1609,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             {/* 2. Expense Claims (Active Screen) */}
             {menu.claims && (
             <button
+              style={{ order: sectionOrder('claims') }}
               type="button"
               onClick={handleOpenClaims}
               className="w-full flex items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800/60 hover:border-indigo-200 dark:hover:border-indigo-900/40 transition-all cursor-pointer group active:scale-[0.99]"
@@ -1627,6 +1634,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             {/* 3. Advances (Active Screen) */}
             {menu.advances && (
             <button
+              style={{ order: sectionOrder('advances') }}
               type="button"
               onClick={handleOpenAdvances}
               className="w-full flex items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800/60 hover:border-emerald-200 dark:hover:border-emerald-900/40 transition-all cursor-pointer group active:scale-[0.99]"
@@ -1651,6 +1659,7 @@ export default function ExpensesView({ session, onBackToDashboard }: ExpensesVie
             {/* 4. Expenses (Active Screen) */}
             {menu.expenses && (
             <button
+              style={{ order: sectionOrder('expenses') }}
               type="button"
               onClick={handleOpenExpenses}
               className="w-full flex items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800/60 hover:border-amber-200 dark:hover:border-amber-900/40 transition-all cursor-pointer group active:scale-[0.99]"
